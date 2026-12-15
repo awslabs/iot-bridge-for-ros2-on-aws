@@ -1,0 +1,63 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>aws_iot_bridge</name>
+  <version>0.1.0</version>
+  <description>
+    Bridges ROS 2 communication primitives to their AWS IoT counterparts:
+    topics to IoT Core, services to Commands, actions to Jobs, and parameters
+    to named Shadows. Includes a rosbag uploader and a diagnostics reporter.
+    Connects to AWS IoT itself (AWS IoT Device SDK) or, as an AWS IoT
+    Greengrass component, through the core device's connection (Greengrass
+    IPC), auto-detected.
+  </description>
+
+  <maintainer email="gregbree@amazon.com">Greg Breen</maintainer>
+  <license>Apache-2.0</license>
+
+  <url type="repository">https://github.com/awslabs/iot-bridge-for-ros2-on-aws</url>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <!-- Supplies the AWS IoT Device SDK for C++ v2 (built first by colcon). It
+       is linked statically, so it is needed to build only. -->
+  <build_depend>aws_iot_device_sdk_cpp_v2_vendor</build_depend>
+
+  <depend>rclcpp</depend>
+  <depend>rclcpp_components</depend>
+  <depend>rclcpp_action</depend>
+  <depend>std_msgs</depend>
+  <depend>rcl_interfaces</depend>
+  <depend>rmw</depend>
+  <depend>rcpputils</depend>
+  <depend>rosidl_typesupport_cpp</depend>
+  <depend>rosidl_typesupport_introspection_cpp</depend>
+  <depend>rosidl_runtime_cpp</depend>
+  <depend>rosbag2_interfaces</depend>
+  <depend>diagnostic_msgs</depend>
+  <!-- Headers to build, the libraries to run. OpenSSL's libcrypto is linked
+       through the SDK. -->
+  <build_depend>libjsoncpp-dev</build_depend>
+  <exec_depend>libjsoncpp</exec_depend>
+  <build_depend>libcurl-dev</build_depend>
+  <exec_depend>libcurl</exec_depend>
+  <build_depend>libssl-dev</build_depend>
+  <exec_depend>openssl</exec_depend>
+  <!-- launch/aws_iot_bridge.launch.py -->
+  <exec_depend>launch</exec_depend>
+  <exec_depend>launch_ros</exec_depend>
+
+  <test_depend>ament_cmake_gtest</test_depend>
+  <test_depend>ament_cmake_gmock</test_depend>
+  <test_depend>ament_cmake_ros</test_depend>
+  <test_depend>geometry_msgs</test_depend>
+  <test_depend>sensor_msgs</test_depend>
+  <test_depend>std_srvs</test_depend>
+  <test_depend>example_interfaces</test_depend>
+  <test_depend>ament_lint_auto</test_depend>
+  <test_depend>ament_lint_common</test_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

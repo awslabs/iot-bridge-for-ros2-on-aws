@@ -1,0 +1,20 @@
+{
+  "component": {
+    "aws.labs.IotBridgeForRos2OnAws": {
+      "author": "Amazon",
+      "version": "0.1.0",
+      "build": {
+        "build_system": "custom",
+        "custom_build_command": [
+          "bash",
+          "build_component.sh"
+        ]
+      },
+      "publish": {
+        "bucket": "<BUCKET_NAME_PREFIX>",
+        "region": "<REGION>"
+      }
+    }
+  },
+  "gdk_version": "1.6.2"
+}

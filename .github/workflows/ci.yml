@@ -1,0 +1,100 @@
+# Build both packages and run `colcon test` (unit tests and linters) on each
+# ROS 2 distribution the package supports, plus Rolling, the next one (allowed
+# to fail: it warns early of breaking changes), on arm64 (most robots) and
+# amd64. Every job measures unit test coverage. The e2e tests need an AWS
+# account and are not run here.
+
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build_and_test:
+    name: build_and_test (${{ matrix.distro }}, ${{ matrix.arch }})
+    runs-on: ${{ matrix.arch == 'arm64' && 'ubuntu-24.04-arm' || 'ubuntu-24.04' }}
+    # The same images as the GitLab CI jobs (multi-arch: the runner pulls its
+    # own architecture's). ROS_DISTRO is set by the image.
+    container: public.ecr.aws/docker/library/ros:${{ matrix.distro }}-ros-base-${{ matrix.ubuntu }}
+    continue-on-error: ${{ matrix.experimental }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {distro: jazzy, ubuntu: noble, arch: arm64, experimental: false}
+          - {distro: lyrical, ubuntu: resolute, arch: arm64, experimental: false}
+          - {distro: rolling, ubuntu: resolute, arch: arm64, experimental: true}
+          - {distro: jazzy, ubuntu: noble, arch: amd64, experimental: false}
+          - {distro: lyrical, ubuntu: resolute, arch: amd64, experimental: false}
+          - {distro: rolling, ubuntu: resolute, arch: amd64, experimental: true}
+    defaults:
+      run:
+        shell: bash
+    env:
+      MAKEFLAGS: "-j4"
+      # ament_cppcheck skips every file with cppcheck 2.x for speed; on this
+      # package it takes seconds.
+      AMENT_CPPCHECK_ALLOW_SLOW_VERSIONS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      # The AWS IoT Device SDK build is most of the build time and changes only
+      # when the vendor package does.
+      - id: sdk-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: install/aws_iot_device_sdk_cpp_v2_vendor/
+          key: ${{ matrix.distro }}-${{ matrix.ubuntu }}-${{ matrix.arch }}-${{ hashFiles('aws_iot_device_sdk_cpp_v2_vendor/CMakeLists.txt', 'aws_iot_device_sdk_cpp_v2_vendor/package.xml') }}
+
+      - name: Install dependencies
+        run: |
+          # The restored cache holds only the SDK, so colcon would not know that
+          # install/ is not source and would find the SDK's installed package.xml.
+          mkdir -p install && touch install/COLCON_IGNORE
+          apt-get update
+          apt-get install -y gcovr
+          rosdep update --rosdistro "$ROS_DISTRO"
+          rosdep install --from-paths aws_iot_bridge aws_iot_device_sdk_cpp_v2_vendor --ignore-src --rosdistro "$ROS_DISTRO" -y
+
+      - name: Build
+        run: |
+          source /opt/ros/$ROS_DISTRO/setup.bash
+          skip=""
+          if [ "${{ steps.sdk-cache.outputs.cache-hit }}" = "true" ]; then
+            echo "Using the cached AWS IoT Device SDK"
+            skip="--packages-skip aws_iot_device_sdk_cpp_v2_vendor"
+          fi
+          colcon build --event-handlers console_cohesion+ $skip --cmake-args -DCMAKE_BUILD_TYPE=Debug -DENABLE_COVERAGE=ON
+
+      - name: Test
+        run: |
+          source /opt/ros/$ROS_DISTRO/setup.bash
+          colcon test --packages-select aws_iot_bridge --event-handlers console_cohesion+
+          colcon test-result --verbose --test-result-base build/aws_iot_bridge
+
+      - name: Coverage
+        # Also after failed tests: the coverage of what did run is still useful.
+        if: ${{ always() }}
+        run: |
+          mkdir -p coverage
+          # Branches: not the exception edges every call that may throw gets, nor
+          # those of lines without source code (compiler-generated).
+          gcovr --root . --filter 'aws_iot_bridge/src/' --exclude 'aws_iot_bridge/src/main\.cpp$' --exclude 'aws_iot_bridge/src/adapters/' --exclude-throw-branches --exclude-unreachable-branches --txt --cobertura coverage/coverage.xml --html-details coverage/index.html --print-summary build/aws_iot_bridge | tee coverage/summary.txt
+          { echo '### Coverage of aws_iot_bridge/src (${{ matrix.distro }}, ${{ matrix.arch }})'; echo '```'; grep -E '^(lines|branches):' coverage/summary.txt; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+      - if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: test-results-coverage-and-logs-${{ matrix.distro }}-${{ matrix.arch }}
+          retention-days: 7
+          path: |
+            build/aws_iot_bridge/test_results/
+            coverage/
+            log/

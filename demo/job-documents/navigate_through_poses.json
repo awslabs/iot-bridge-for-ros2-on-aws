@@ -1,0 +1,12 @@
+{
+  "ros_action": "/navigate_through_poses",
+  "goal": {
+    "poses": [
+      {"header": {"frame_id": "map"}, "pose": {"position": {"x": 5.0, "y": -1.0}, "orientation": {"z": 0.7071, "w": 0.7071}}},
+      {"header": {"frame_id": "map"}, "pose": {"position": {"x": 5.0, "y": 2.0}, "orientation": {"z": 1.0, "w": 0.0}}},
+      {"header": {"frame_id": "map"}, "pose": {"position": {"x": -3.0, "y": 2.0}, "orientation": {"z": -0.7071, "w": 0.7071}}},
+      {"header": {"frame_id": "map"}, "pose": {"position": {"x": -3.0, "y": -1.0}, "orientation": {"z": 0.1602, "w": 0.9871}}},
+      {"header": {"frame_id": "map"}, "pose": {"position": {"x": 0.0, "y": 0.0}, "orientation": {"z": 0.0, "w": 1.0}}}
+    ]
+  }
+}

@@ -1,0 +1,4 @@
+# The vendored SDK's install prefix, relative to this file (as ament_vendor's
+# vendor_package_cmake_prefix.cmake.in): find_package(aws-crt-cpp) after
+# find_package(aws_iot_device_sdk_cpp_v2_vendor) finds it.
+list(PREPEND CMAKE_PREFIX_PATH "${CMAKE_CURRENT_LIST_DIR}/../../../opt/@PROJECT_NAME@")

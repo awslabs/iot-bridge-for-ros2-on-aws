@@ -1,0 +1,377 @@
+# Copyright 2026 Amazon.com, Inc. or its affiliates. All Rights Reserved.
+#
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+#
+#     http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+
+# The cloud side of the demo (simulated TurtleBot4 with Nav2): IoT Commands, the
+# IoT policy for the robot's certificate, and an S3 bucket for the rosbag
+# uploads, the map and the Job documents of demo/job-documents/ (no Job
+# templates: the documents hold values specific to the demo's map, such as
+# waypoints and poses, so a Job is made from one of them, with the CLI or the
+# console's "From file"). demo/provision.py
+# deploys it and creates the per-robot parts (the thing, its certificate and key,
+# and the policy's attachment).
+#
+# The Commands: first the rosbag uploader's three operations (the bridge's own),
+# then one per service in the services section of demo/allowlists.json, in the
+# same order. Each Command's display name is the ROS service it calls.
+#
+# A Command's payload content must be base64 (hence !Base64; the device
+# receives the JSON as written). In a payload template, a value that is exactly
+# one placeholder is replaced by the parameter's value with its type (a BOOLEAN
+# becomes a JSON boolean, an INTEGER a number).
+
+AWSTemplateFormatVersion: '2010-09-09'
+Description: >-
+  aws_iot_bridge demo: IoT Commands for the rosbag uploader and for Nav2 and
+  recorder services, and an S3 bucket for rosbag uploads, the map and Job
+  documents.
+
+Resources:
+  # The rosbag uploader's operations. They name the uploader by its default
+  # name, /aws_iot_bridge/rosbag_uploader: a bridge launched in another
+  # namespace needs Commands that name its uploader there.
+  RosbagSnapshotAndUploadCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-rosbag-snapshot-and-upload
+      DisplayName: /aws_iot_bridge/rosbag_uploader/snapshot_and_upload
+      Namespace: AWS-IoT
+      Description: Flush a rosbag2 recorder's rolling buffer to a bag and upload it to S3.
+      PayloadTemplate: >-
+        {"ros_service": "/aws_iot_bridge/rosbag_uploader/snapshot_and_upload",
+        "request": {
+        "s3_presigned_url": "${aws:iot:commandexecution::parameter:s3_presigned_url}",
+        "delete_after_upload": "${aws:iot:commandexecution::parameter:delete_after_upload}",
+        "recorder_node": "${aws:iot:commandexecution::parameter:recorder_node}"}}
+      Preprocessor:
+        AwsJsonSubstitution:
+          OutputFormat: JSON
+      MandatoryParameters:
+        - Name: s3_presigned_url
+          Type: STRING
+          Description: A presigned Amazon S3 PUT URL for the bag.
+        - Name: delete_after_upload
+          Type: BOOLEAN
+          Description: Delete the bag from the robot once it is uploaded.
+          DefaultValue:
+            B: false
+        - Name: recorder_node
+          Type: STRING
+          Description: The recorder's ROS node name.
+          DefaultValue:
+            S: /rosbag2_recorder
+
+  RosbagListCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-rosbag-list
+      DisplayName: /aws_iot_bridge/rosbag_uploader/list
+      Namespace: AWS-IoT
+      Description: List the bag files on the robot, newest first, with the paths to upload them by.
+      PayloadTemplate: >-
+        {"ros_service": "/aws_iot_bridge/rosbag_uploader/list",
+        "request": {
+        "max_bags": "${aws:iot:commandexecution::parameter:max_bags}"}}
+      Preprocessor:
+        AwsJsonSubstitution:
+          OutputFormat: JSON
+      MandatoryParameters:
+        - Name: max_bags
+          Type: INTEGER
+          Description: List only the newest this many bags.
+          DefaultValue:
+            I: 100
+
+  RosbagUploadCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-rosbag-upload
+      DisplayName: /aws_iot_bridge/rosbag_uploader/upload
+      Namespace: AWS-IoT
+      Description: Upload a bag file already on the robot to S3.
+      PayloadTemplate: >-
+        {"ros_service": "/aws_iot_bridge/rosbag_uploader/upload",
+        "request": {
+        "s3_presigned_url": "${aws:iot:commandexecution::parameter:s3_presigned_url}",
+        "bag_path": "${aws:iot:commandexecution::parameter:bag_path}",
+        "delete_after_upload": "${aws:iot:commandexecution::parameter:delete_after_upload}"}}
+      Preprocessor:
+        AwsJsonSubstitution:
+          OutputFormat: JSON
+      MandatoryParameters:
+        - Name: s3_presigned_url
+          Type: STRING
+          Description: A presigned Amazon S3 PUT URL for the bag.
+        - Name: bag_path
+          Type: STRING
+          Description: Path of the bag file (.mcap or .db3) on the robot.
+        - Name: delete_after_upload
+          Type: BOOLEAN
+          Description: Delete the bag from the robot once it is uploaded.
+          DefaultValue:
+            B: false
+
+  # The allowlisted services, in the allowlist's order.
+  ClearGlobalCostmapCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-clear-global-costmap
+      DisplayName: /global_costmap/clear_entirely_global_costmap
+      Namespace: AWS-IoT
+      Description: Clear Nav2's global costmap (nav2_msgs/srv/ClearEntireCostmap).
+      Payload:
+        ContentType: application/json
+        Content: !Base64 >-
+          {"ros_service": "/global_costmap/clear_entirely_global_costmap"}
+
+  # Trigger: the answer is in `success`, so while navigation is paused the
+  # execution fails (SERVICE_REPORTED_FAILURE) with the response as its result.
+  IsNavigationActiveCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-is-navigation-active
+      DisplayName: /lifecycle_manager_navigation/is_active
+      Namespace: AWS-IoT
+      Description: Ask whether Nav2's navigation nodes are active (std_srvs/srv/Trigger).
+      Payload:
+        ContentType: application/json
+        Content: !Base64 >-
+          {"ros_service": "/lifecycle_manager_navigation/is_active"}
+
+  # Only PAUSE and RESUME: the other commands (STARTUP, RESET, SHUTDOWN,
+  # CONFIGURE, CLEANUP) are refused by AWS before they reach the robot.
+  ManageNavigationNodesCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-manage-navigation-nodes
+      DisplayName: /lifecycle_manager_navigation/manage_nodes
+      Namespace: AWS-IoT
+      Description: Pause or resume Nav2's navigation nodes (nav2_msgs/srv/ManageLifecycleNodes).
+      PayloadTemplate: >-
+        {"ros_service": "/lifecycle_manager_navigation/manage_nodes",
+        "request": {"command": "${aws:iot:commandexecution::parameter:command}"}}
+      Preprocessor:
+        AwsJsonSubstitution:
+          OutputFormat: JSON
+      MandatoryParameters:
+        - Name: command
+          Type: INTEGER
+          Description: 1 = PAUSE, 2 = RESUME (ManageLifecycleNodes request constants).
+          ValueConditions:
+            - ComparisonOperator: IN_SET
+              Operand:
+                Numbers: ['1', '2']
+
+  # A DOUBLE parameter: the template's placeholder becomes a JSON number.
+  ClearAroundLocalCostmapCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-clear-around-local-costmap
+      DisplayName: /local_costmap/clear_around_local_costmap
+      Namespace: AWS-IoT
+      Description: Clear a square around the robot in Nav2's local costmap (nav2_msgs/srv/ClearCostmapAroundRobot).
+      PayloadTemplate: >-
+        {"ros_service": "/local_costmap/clear_around_local_costmap",
+        "request": {"reset_distance": "${aws:iot:commandexecution::parameter:reset_distance}"}}
+      Preprocessor:
+        AwsJsonSubstitution:
+          OutputFormat: JSON
+      MandatoryParameters:
+        - Name: reset_distance
+          Type: DOUBLE
+          Description: Width in metres of the square, centred on the robot, to clear.
+          DefaultValue:
+            D: 1.0
+          ValueConditions:
+            - ComparisonOperator: IN_RANGE
+              Operand:
+                NumberRange:
+                  Min: '0.5'
+                  Max: '5.0'
+
+  ClearLocalCostmapCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-clear-local-costmap
+      DisplayName: /local_costmap/clear_entirely_local_costmap
+      Namespace: AWS-IoT
+      Description: Clear Nav2's local costmap (nav2_msgs/srv/ClearEntireCostmap).
+      Payload:
+        ContentType: application/json
+        Content: !Base64 >-
+          {"ros_service": "/local_costmap/clear_entirely_local_costmap"}
+
+  # The whole map is far larger than a Command result may be (32 KB), so the
+  # response goes to S3 through a presigned PUT URL passed with each execution.
+  GetMapCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-get-map
+      DisplayName: /map_server/map
+      Namespace: AWS-IoT
+      Description: Upload Nav2's map (nav_msgs/srv/GetMap) to S3 as JSON.
+      PayloadTemplate: >-
+        {"ros_service": "/map_server/map",
+        "response_s3_presigned_url": "${aws:iot:commandexecution::parameter:response_s3_presigned_url}"}
+      Preprocessor:
+        AwsJsonSubstitution:
+          OutputFormat: JSON
+      MandatoryParameters:
+        - Name: response_s3_presigned_url
+          Type: STRING
+          Description: A presigned Amazon S3 PUT URL for the map (JSON).
+
+  RosbagIsPausedCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-rosbag-is-paused
+      DisplayName: /rosbag2_recorder/is_paused
+      Namespace: AWS-IoT
+      Description: Ask whether the rosbag2 recorder is paused (rosbag2_interfaces/srv/IsPaused).
+      Payload:
+        ContentType: application/json
+        Content: !Base64 >-
+          {"ros_service": "/rosbag2_recorder/is_paused"}
+
+  RosbagPauseCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-rosbag-pause
+      DisplayName: /rosbag2_recorder/pause
+      Namespace: AWS-IoT
+      Description: Pause the rosbag2 recorder (its buffer stops rolling).
+      Payload:
+        ContentType: application/json
+        Content: !Base64 >-
+          {"ros_service": "/rosbag2_recorder/pause"}
+
+  RosbagResumeCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-rosbag-resume
+      DisplayName: /rosbag2_recorder/resume
+      Namespace: AWS-IoT
+      Description: Resume the paused rosbag2 recorder.
+      Payload:
+        ContentType: application/json
+        Content: !Base64 >-
+          {"ros_service": "/rosbag2_recorder/resume"}
+
+  RosbagSnapshotCommand:
+    Type: AWS::IoT::Command
+    Properties:
+      CommandId: ros2-bridge-demo-rosbag-snapshot
+      DisplayName: /rosbag2_recorder/snapshot
+      Namespace: AWS-IoT
+      Description: Flush the rosbag2 recorder's rolling buffer to a bag on the robot, without uploading.
+      Payload:
+        ContentType: application/json
+        Content: !Base64 >-
+          {"ros_service": "/rosbag2_recorder/snapshot"}
+
+  # The policy of the robot's certificate: what the bridge needs (see
+  # docs/iot-policy.md): its reserved topics (named shadows, Jobs, Commands) and
+  # the topics of demo/allowlists.json (publish on telemetry/<thing>/, receive
+  # on cmd/<thing>/), each only for the connecting thing. ${!...} is how Fn::Sub
+  # writes a literal ${...}: IoT, not CloudFormation, resolves the thing name
+  # policy variable. provision.py
+  # attaches the policy to the thing's certificate, which it creates.
+  ThingPolicy:
+    Type: AWS::IoT::Policy
+    Properties:
+      PolicyName: ros2-bridge-demo
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: iot:Connect
+            Resource: !Sub 'arn:aws:iot:${AWS::Region}:${AWS::AccountId}:client/${!iot:Connection.Thing.ThingName}'
+          - Effect: Allow
+            Action:
+              - iot:Publish
+              - iot:Receive
+            Resource:
+              - !Sub 'arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/$aws/things/${!iot:Connection.Thing.ThingName}/shadow/name/*'
+              - !Sub 'arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/$aws/things/${!iot:Connection.Thing.ThingName}/jobs/*'
+              - !Sub 'arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/$aws/commands/things/${!iot:Connection.Thing.ThingName}/*'
+          - Effect: Allow
+            Action: iot:Publish
+            Resource: !Sub 'arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/telemetry/${!iot:Connection.Thing.ThingName}/*'
+          - Effect: Allow
+            Action: iot:Receive
+            Resource: !Sub 'arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topic/cmd/${!iot:Connection.Thing.ThingName}/*'
+          - Effect: Allow
+            Action: iot:Subscribe
+            Resource:
+              - !Sub 'arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topicfilter/$aws/things/${!iot:Connection.Thing.ThingName}/shadow/name/*'
+              - !Sub 'arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topicfilter/$aws/things/${!iot:Connection.Thing.ThingName}/jobs/*'
+              - !Sub 'arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topicfilter/$aws/commands/things/${!iot:Connection.Thing.ThingName}/*'
+              - !Sub 'arn:aws:iot:${AWS::Region}:${AWS::AccountId}:topicfilter/cmd/${!iot:Connection.Thing.ThingName}/*'
+
+  # Private: the robot writes to it only through presigned URLs, and the
+  # presenter reads it in the console. The name holds the region: bucket names
+  # are global, and a deleted bucket's name is not free again at once.
+  BagBucket:
+    Type: AWS::S3::Bucket
+    # Access logging is not enabled: a demo bucket that is private, encrypted
+    # and deleted with the stack, whose uploads are visible in the console.
+    # A log bucket would outlive the stack or block its deletion
+    # (provision.py --delete empties this bucket, versions included).
+    Metadata:
+      checkov:
+        skip:
+          - id: CKV_AWS_18
+            comment: Demo bucket, private and deleted with the stack; no log bucket.
+      cfn_nag:
+        rules_to_suppress:
+          - id: W35
+            reason: Demo bucket, private and deleted with the stack; no log bucket.
+    Properties:
+      BucketName: !Sub ros2-bridge-demo-${AWS::AccountId}-${AWS::Region}
+      VersioningConfiguration:
+        Status: Enabled
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        IgnorePublicAcls: true
+        BlockPublicPolicy: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules:
+          - ObjectOwnership: BucketOwnerEnforced
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault:
+              SSEAlgorithm: AES256
+
+  BagBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref BagBucket
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Sid: DenyInsecureTransport
+            Effect: Deny
+            Principal: '*'
+            Action: 's3:*'
+            Resource:
+              - !GetAtt BagBucket.Arn
+              - !Sub '${BagBucket.Arn}/*'
+            Condition:
+              Bool:
+                'aws:SecureTransport': 'false'
+
+Outputs:
+  BagBucketName:
+    Description: The bucket for rosbag uploads.
+    Value: !Ref BagBucket

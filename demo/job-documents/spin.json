@@ -1,0 +1,4 @@
+{
+  "ros_action": "/spin",
+  "goal": {"target_yaw": 1.57, "time_allowance": {"sec": 10}}
+}

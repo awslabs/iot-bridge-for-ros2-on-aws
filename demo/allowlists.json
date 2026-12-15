@@ -1,0 +1,141 @@
+{
+  "topics": {
+    "allowlist": [
+      {
+        "from_ros_topic": "/scan",
+        "iot_topic": "telemetry/{thing}/scan"
+      },
+      {
+        "from_ros_topic": "/odom",
+        "iot_topic": "telemetry/{thing}/odom"
+      },
+      {
+        "to_ros_topic": "/goal_pose",
+        "iot_topic_filter": "cmd/{thing}/goal_pose"
+      },
+      {
+        "to_ros_topic": "/initialpose",
+        "iot_topic_filter": "cmd/{thing}/initialpose"
+      },
+      {
+        "to_ros_topic": "/speed_limit",
+        "iot_topic_filter": "cmd/{thing}/speed_limit"
+      }
+    ]
+  },
+  "services": {
+    "allowlist": [
+      {
+        "ros_service": "/global_costmap/clear_entirely_global_costmap",
+        "ros_type": "nav2_msgs/srv/ClearEntireCostmap"
+      },
+      {
+        "ros_service": "/lifecycle_manager_navigation/is_active",
+        "ros_type": "std_srvs/srv/Trigger"
+      },
+      {
+        "ros_service": "/lifecycle_manager_navigation/manage_nodes",
+        "ros_type": "nav2_msgs/srv/ManageLifecycleNodes",
+        "timeout_sec": 15
+      },
+      {
+        "ros_service": "/local_costmap/clear_around_local_costmap",
+        "ros_type": "nav2_msgs/srv/ClearCostmapAroundRobot"
+      },
+      {
+        "ros_service": "/local_costmap/clear_entirely_local_costmap",
+        "ros_type": "nav2_msgs/srv/ClearEntireCostmap"
+      },
+      {
+        "ros_service": "/map_server/map",
+        "ros_type": "nav_msgs/srv/GetMap"
+      },
+      {
+        "ros_service": "/rosbag2_recorder/is_paused",
+        "ros_type": "rosbag2_interfaces/srv/IsPaused"
+      },
+      {
+        "ros_service": "/rosbag2_recorder/pause",
+        "ros_type": "rosbag2_interfaces/srv/Pause"
+      },
+      {
+        "ros_service": "/rosbag2_recorder/resume",
+        "ros_type": "rosbag2_interfaces/srv/Resume"
+      },
+      {
+        "ros_service": "/rosbag2_recorder/snapshot",
+        "ros_type": "rosbag2_interfaces/srv/Snapshot",
+        "timeout_sec": 15
+      }
+    ]
+  },
+  "actions": {
+    "allowlist": [
+      {
+        "ros_action": "/follow_waypoints",
+        "ros_type": "nav2_msgs/action/FollowWaypoints"
+      },
+      {
+        "ros_action": "/navigate_to_pose",
+        "ros_type": "nav2_msgs/action/NavigateToPose"
+      },
+      {
+        "ros_action": "/navigate_through_poses",
+        "ros_type": "nav2_msgs/action/NavigateThroughPoses"
+      },
+      {
+        "ros_action": "/spin",
+        "ros_type": "nav2_msgs/action/Spin"
+      },
+      {
+        "ros_action": "/backup",
+        "ros_type": "nav2_msgs/action/BackUp"
+      },
+      {
+        "ros_action": "/dock_robot",
+        "ros_type": "nav2_msgs/action/DockRobot"
+      },
+      {
+        "ros_action": "/undock_robot",
+        "ros_type": "nav2_msgs/action/UndockRobot"
+      }
+    ]
+  },
+  "parameters": {
+    "allowlist": [
+      {
+        "ros_node": "/controller_server",
+        "parameters": [
+          "FollowPath.vx_max",
+          "FollowPath.wz_max"
+        ]
+      },
+      {
+        "ros_node": "/velocity_smoother",
+        "parameters": [
+          "max_velocity"
+        ]
+      },
+      {
+        "ros_node": "/global_costmap/global_costmap",
+        "parameters": [
+          "inflation_layer.inflation_radius"
+        ]
+      },
+      {
+        "ros_node": "/local_costmap/local_costmap",
+        "parameters": [
+          "inflation_layer.inflation_radius"
+        ]
+      },
+      {
+        "ros_node": "/waypoint_follower"
+      }
+    ]
+  },
+  "rosbag_uploader": {
+    "bag_directories": [
+      "/tmp/ros2-bridge-demo/bags"
+    ]
+  }
+}
