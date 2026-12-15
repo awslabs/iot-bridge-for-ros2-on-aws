@@ -1,0 +1,20 @@
+version: 2
+updates:
+  # The actions that .github/workflows pins by commit (the version stays in the comment).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ["*"]
+
+  # The end-to-end tests' Python requirements. The gdk entry is pinned by commit from its Git
+  # repository, which Dependabot does not update.
+  - package-ecosystem: pip
+    directory: /e2e_tests
+    schedule:
+      interval: weekly
+    groups:
+      e2e-tests:
+        patterns: ["*"]

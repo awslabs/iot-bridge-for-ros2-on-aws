@@ -1,0 +1,33 @@
+<?xml version="1.0"?>
+<?xml-model href="http://download.ros.org/schema/package_format3.xsd" schematypens="http://www.w3.org/2001/XMLSchema"?>
+<package format="3">
+  <name>aws_iot_device_sdk_cpp_v2_vendor</name>
+  <version>0.1.0</version>
+  <description>
+    Vendor package that fetches, builds, and installs a pinned version of the
+    AWS IoT Device SDK for C++ v2 (and its AWS Common Runtime dependencies)
+    into the colcon install space, so aws_iot_bridge can find it with no manual
+    clone. Follows the ROS *_vendor convention.
+  </description>
+
+  <maintainer email="gregbree@amazon.com">Greg Breen</maintainer>
+  <license>Apache-2.0</license>
+
+  <url type="repository">https://github.com/awslabs/iot-bridge-for-ros2-on-aws</url>
+
+  <buildtool_depend>ament_cmake</buildtool_depend>
+
+  <!-- Build-time tools needed by the ExternalProject superbuild. -->
+  <buildtool_depend>git</buildtool_depend>
+  <buildtool_depend>cmake</buildtool_depend>
+
+  <!-- The SDK links the SYSTEM libcrypto (configured with -DUSE_OPENSSL=ON).
+       It is installed as static libraries, so a package that builds against
+       it needs the OpenSSL headers; nothing here runs. -->
+  <build_depend>libssl-dev</build_depend>
+  <build_export_depend>libssl-dev</build_export_depend>
+
+  <export>
+    <build_type>ament_cmake</build_type>
+  </export>
+</package>

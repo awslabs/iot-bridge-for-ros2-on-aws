@@ -1,0 +1,4 @@
+{
+  "ros_action": "/dock_robot",
+  "goal": {"dock_id": "home_dock"}
+}

@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Fast DDS profile for the demo simulation (sim_bringup.launch.py sets it as
+  the default profile).
+
+  Nav2 runs its nodes in one component_container_isolated, one executor thread
+  per node, all publishing bond heartbeats from one participant. With Fast DDS's
+  fixed pool of send buffers (the default) the pool can run dry: the
+  participant's event thread then waits for a buffer while holding a reader's
+  lock that the publishing threads wait for, and the whole container deadlocks
+  (seen after 15-20 min with Jazzy's Fast DDS 2.14). Letting the pool grow
+  avoids it.
+-->
+<profiles xmlns="http://www.eprosima.com/XMLSchemas/fastRTPS_Profiles">
+  <participant profile_name="demo_participant" is_default_profile="true">
+    <rtps>
+      <allocation>
+        <send_buffers>
+          <dynamic>true</dynamic>
+        </send_buffers>
+      </allocation>
+    </rtps>
+  </participant>
+</profiles>

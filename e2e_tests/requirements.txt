@@ -1,0 +1,7 @@
+# End-to-end (e2e) tests. ROS 2 provides rclpy, PyYAML and pytest.
+boto3==1.43.120
+paho-mqtt==2.1.0
+pytest-spec==6.1.0
+# For --runtime nucleus-lite: the Greengrass Development Kit CLI (gdk component build),
+# v1.6.2 pinned by its commit (it is not on PyPI: the PyPI package named gdk is another project).
+gdk @ git+https://github.com/aws-greengrass/aws-greengrass-gdk-cli.git@a662a92947558b78365de59af9af0358dcb6d041

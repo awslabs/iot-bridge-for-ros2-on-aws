@@ -1,0 +1,6 @@
+{
+  "ros_action": "/navigate_to_pose",
+  "goal": {
+    "pose": {"header": {"frame_id": "map"}, "pose": {"position": {"x": 20.0, "y": 1.0}, "orientation": {"z": 0.0, "w": 1.0}}}
+  }
+}

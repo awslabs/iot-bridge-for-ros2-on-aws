@@ -1,0 +1,75 @@
+---
+# Filled in by build_component.sh (the upper-case words); GDK's publish sets the URI.
+RecipeFormatVersion: '2020-01-25'
+ComponentName: COMPONENT_NAME
+ComponentVersion: COMPONENT_VERSION
+ComponentDescription: >-
+  IoT Bridge for ROS 2 on AWS (the aws_iot_bridge package) for ROS 2 ROS_DISTRO: bridges ROS 2
+  topics, services, actions and parameters to AWS IoT Core, Commands, Jobs and Shadows.
+ComponentPublisher: COMPONENT_PUBLISHER
+ComponentConfiguration:
+  DefaultConfiguration:
+    # A file on the device of VAR=value lines (ROS_DOMAIN_ID, RMW_IMPLEMENTATION, ...) to match the robot's ROS setup.
+    EnvironmentFile: ''
+    # The fleet allowlists file on the device (JSON, a section per bridge and the uploader's bag directories), read when the component starts.
+    AllowlistsFile: ''
+    LogLevel: ''
+    accessControl:
+      aws.greengrass.ipc.mqttproxy:
+        aws_iot_bridge:mqttproxy:1:
+          policyDescription: Lets the bridge publish and subscribe to its reserved topics.
+          operations:
+            - aws.greengrass#PublishToIoTCore
+            - aws.greengrass#SubscribeToIoTCore
+          # The core device's own shadows, Jobs and Commands (as docs/iot-policy.md).
+          # Nucleus lite replaces {iot:thingName}; the nucleus does only with
+          # interpolateComponentConfiguration set to true.
+          resources:
+            - '$aws/things/{iot:thingName}/shadow/name/*'
+            - '$aws/things/{iot:thingName}/jobs/*'
+            - '$aws/commands/things/{iot:thingName}/*'
+        aws_iot_bridge:mqttproxy:2:
+          policyDescription: Lets the topics bridge publish its telemetry topics.
+          operations:
+            - aws.greengrass#PublishToIoTCore
+          # From-ROS rows under telemetry/<thing>/ (as docs/iot-policy.md); bridging
+          # other topics needs them added here.
+          resources:
+            - 'telemetry/{iot:thingName}/*'
+        aws_iot_bridge:mqttproxy:3:
+          policyDescription: Lets the topics bridge subscribe to its command topics.
+          operations:
+            - aws.greengrass#SubscribeToIoTCore
+          # To-ROS rows under cmd/<thing>/ (as docs/iot-policy.md); bridging other
+          # topics needs them added here.
+          resources:
+            - 'cmd/{iot:thingName}/*'
+Manifests:
+  - Platform:
+      os: linux
+      architecture: ARCHITECTURE
+      runtime: '*'
+    Artifacts:
+      - URI: s3://BUCKET_NAME/COMPONENT_NAME/COMPONENT_VERSION/ARTIFACT.zip
+        Unarchive: ZIP
+        Permission:
+          Read: OWNER
+          Execute: OWNER
+    Lifecycle:
+      # Configuration reaches the script only as environment variables, so no value can break its quoting.
+      Setenv:
+        ENVIRONMENT_FILE: '{configuration:/EnvironmentFile}'
+        ALLOWLISTS_FILE: '{configuration:/AllowlistsFile}'
+        LOG_LEVEL: '{configuration:/LogLevel}'
+      run: |
+        . /opt/ros/ROS_DISTRO/setup.sh
+        if [ -n "$ENVIRONMENT_FILE" ]; then
+          set -a && . "$ENVIRONMENT_FILE" && set +a || exit 1
+        fi
+        # The package's setup scripts hold the build machine's path.
+        prefix='{artifacts:decompressedPath}/ARTIFACT'
+        COLCON_CURRENT_PREFIX=$prefix
+        AMENT_CURRENT_PREFIX=$prefix
+        . "$prefix/share/aws_iot_bridge/package.sh"
+        exec ros2 launch aws_iot_bridge aws_iot_bridge.launch.py log_level:="$LOG_LEVEL" \
+          allowlists_file:="$ALLOWLISTS_FILE"

@@ -1,59 +1,70 @@
 # Contributing Guidelines
 
-Thank you for your interest in contributing to our project. Whether it's a bug report, new feature, correction, or additional
-documentation, we greatly value feedback and contributions from our community.
+Thank you for your interest in contributing to IoT Bridge for ROS 2 on AWS. Whether it's a bug
+report, a new feature, a correction or additional documentation, we welcome your contribution.
+Please read this document before you submit an issue or a pull request, so that we have the
+information we need to respond to it.
 
-Please read through this document before submitting any issues or pull requests to ensure we have all the necessary
-information to effectively respond to your bug report or contribution.
+## Reporting bugs and requesting features
 
+Use the GitHub issue tracker. Before you file an issue, check the existing open and recently closed
+issues for a duplicate. When you report a bug, please include as much of the following as you can:
 
-## Reporting Bugs/Feature Requests
+* A reproducible test case or a series of steps.
+* The version of the code you are using (the commit, for a build from source).
+* The ROS 2 distribution, the architecture, and how the bridge connects (standalone, or as an AWS
+  IoT Greengrass component).
+* Any changes you have made to the code, the allowlists file or the IoT policy that are relevant.
+* Relevant lines of the bridge's log. Remove certificate and key paths, account IDs and presigned
+  URLs first.
 
-We welcome you to use the GitHub issue tracker to report bugs or suggest features.
+## Contributing code
 
-When filing an issue, please check existing open, or recently closed, issues to make sure somebody else hasn't already
-reported the issue. Please try to include as much information as you can. Details like these are incredibly useful:
+Contributions through pull requests are welcome. Before you send one, please check that:
 
-* A reproducible test case or series of steps
-* The version of our code being used
-* Any modifications you've made relevant to the bug
-* Anything unusual about your environment or deployment
+1. You are working against the latest source on the `main` branch.
+2. You have checked the existing open and recently merged pull requests, so that you don't
+   duplicate someone's work.
+3. You have opened an issue to discuss any significant work, so that we can agree on it before you
+   invest your time.
 
-
-## Contributing via Pull Requests
-Contributions via pull requests are much appreciated. Before sending us a pull request, please ensure that:
-
-1. You are working against the latest source on the *main* branch.
-2. You check existing open, and recently merged, pull requests to make sure someone else hasn't addressed the problem already.
-3. You open an issue to discuss any significant work - we would hate for your time to be wasted.
-
-To send us a pull request, please:
+To send a pull request:
 
 1. Fork the repository.
-2. Modify the source; please focus on the specific change you are contributing. If you also reformat all the code, it will be hard for us to focus on your change.
-3. Ensure local tests pass.
-4. Commit to your fork using clear commit messages.
-5. Send us a pull request, answering any default questions in the pull request interface.
-6. Pay attention to any automated CI failures reported in the pull request, and stay involved in the conversation.
+2. Modify the source, and focus on the change you are making. Reformatting unrelated code makes it
+   hard to review.
+3. Build the package and make sure `colcon test` passes, including the linters. See
+   [Development and testing](docs/development.md) and [Building](docs/build.md). Add or update unit
+   tests for the behaviour you change. A change that affects the AWS IoT side may also need an
+   [end-to-end test](docs/e2e-tests.md); say in the pull request if you couldn't run those, and
+   a maintainer will.
+4. Update the documentation under `docs/` and the README when you change a behaviour, a name, or a
+   configuration key.
+5. Commit with a clear message, and send the pull request. Respond to any review comments.
 
-GitHub provides additional document on [forking a repository](https://help.github.com/articles/fork-a-repo/) and
-[creating a pull request](https://help.github.com/articles/creating-a-pull-request/).
+GitHub's documentation on [forking a repository](https://help.github.com/articles/fork-a-repo/)
+and [creating a pull request](https://help.github.com/articles/creating-a-pull-request/) has more
+detail.
 
+### Source files
 
-## Finding contributions to work on
-Looking at the existing issues is a great way to find something to contribute on. As our projects, by default, use the default GitHub issue labels (enhancement/bug/duplicate/help wanted/invalid/question/wontfix), looking at any 'help wanted' issues is a great place to start.
-
+Every source file (`.cpp`, `.hpp`, `.py`, `.sh`, `.cmake`) starts with the license header used in
+the existing files. Comments describe what the code does now; keep history and ticket numbers out
+of them.
 
 ## Code of Conduct
-This project has adopted the [Amazon Open Source Code of Conduct](https://aws.github.io/code-of-conduct).
-For more information see the [Code of Conduct FAQ](https://aws.github.io/code-of-conduct-faq) or contact
-opensource-codeofconduct@amazon.com with any additional questions or comments.
 
+This project has adopted the [Amazon Open Source Code of Conduct](https://aws.github.io/code-of-conduct).
+For more information see the [Code of Conduct FAQ](https://aws.github.io/code-of-conduct-faq) or
+contact opensource-codeofconduct@amazon.com with any additional questions or comments.
 
 ## Security issue notifications
-If you discover a potential security issue in this project we ask that you notify AWS/Amazon Security via our [vulnerability reporting page](http://aws.amazon.com/security/vulnerability-reporting/). Please do **not** create a public github issue.
 
+If you discover a potential security issue in this project we ask that you notify AWS/Amazon
+Security via our [vulnerability reporting page](https://aws.amazon.com/security/vulnerability-reporting/).
+Please do **not** create a public GitHub issue.
 
 ## Licensing
 
-See the [LICENSE](LICENSE) file for our project's licensing. We will ask you to confirm the licensing of your contribution.
+See the [LICENSE](LICENSE) file for our project's licensing. We will ask you to confirm the
+licensing of your contribution.

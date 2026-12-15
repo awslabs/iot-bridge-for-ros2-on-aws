@@ -1,0 +1,120 @@
+# Build both packages and run `colcon test` (unit tests and linters) on each
+# ROS 2 distribution the package supports, plus Rolling, the next one (allowed
+# to fail: it warns early of breaking changes), on arm64 (most robots) and
+# amd64. Every job measures unit test coverage. The e2e tests need an AWS
+# account and are not run here.
+
+workflow:
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH && $CI_OPEN_MERGE_REQUESTS
+      when: never  # the merge request pipeline covers it
+    - if: $CI_COMMIT_BRANCH
+
+# One job per distribution and architecture; the image sets ROS_DISTRO.
+.build_and_test:
+  # Public ECR mirror of the official ROS image (the shared runners pull on
+  # every job, which hits Docker Hub's rate limit). The image is multi-arch:
+  # the runner pulls its own architecture's.
+  image: public.ecr.aws/docker/library/ros:${DISTRO}-ros-base-${UBUNTU}
+  tags:
+    - arch:${ARCH}
+    - size:large
+  variables:
+    MAKEFLAGS: "-j4"
+    # ament_cppcheck skips every file with cppcheck 2.x for speed; on this
+    # package it takes seconds.
+    AMENT_CPPCHECK_ALLOW_SLOW_VERSIONS: "1"
+  # The AWS IoT Device SDK build is most of the build time and changes only
+  # when the vendor package does. The cached install holds absolute paths of the
+  # project directory, so the project path is part of the key.
+  cache:
+    key:
+      prefix: ${CI_PROJECT_PATH_SLUG}-${DISTRO}-${UBUNTU}-${ARCH}
+      files:
+        - aws_iot_device_sdk_cpp_v2_vendor/CMakeLists.txt
+        - aws_iot_device_sdk_cpp_v2_vendor/package.xml
+    paths:
+      - install/aws_iot_device_sdk_cpp_v2_vendor/
+  script:
+    # The restored cache holds only the SDK, so colcon would not know that
+    # install/ is not source and would find the SDK's installed package.xml.
+    - mkdir -p install && touch install/COLCON_IGNORE
+    - apt-get update
+    - apt-get install -y gcovr
+    - rosdep update --rosdistro "$ROS_DISTRO"
+    - rosdep install --from-paths aws_iot_bridge aws_iot_device_sdk_cpp_v2_vendor --ignore-src --rosdistro "$ROS_DISTRO" -y
+    - source /opt/ros/$ROS_DISTRO/setup.bash
+    - |
+      skip=""
+      if [ -d install/aws_iot_device_sdk_cpp_v2_vendor/share/aws_iot_device_sdk_cpp_v2_vendor ]; then
+        echo "Using the cached AWS IoT Device SDK"
+        skip="--packages-skip aws_iot_device_sdk_cpp_v2_vendor"
+      fi
+      colcon build --event-handlers console_cohesion+ $skip --cmake-args -DCMAKE_BUILD_TYPE=Debug -DENABLE_COVERAGE=ON
+    - colcon test --packages-select aws_iot_bridge --event-handlers console_cohesion+
+    # Branches: not the exception edges every call that may throw gets, nor
+    # those of lines without source code (compiler-generated).
+    - mkdir -p coverage
+    - gcovr --root . --filter 'aws_iot_bridge/src/' --exclude 'aws_iot_bridge/src/main\.cpp$' --exclude 'aws_iot_bridge/src/adapters/' --exclude-throw-branches --exclude-unreachable-branches --txt --cobertura coverage/coverage.xml --html-details coverage/index.html --print-summary build/aws_iot_bridge
+    - colcon test-result --verbose --test-result-base build/aws_iot_bridge
+  # Unit test line coverage of aws_iot_bridge/src (the adapters to the SDK and
+  # libcurl are tested end to end only), from the summary line gcovr prints.
+  coverage: '/^lines: (\d+\.\d+)%/'
+  artifacts:
+    when: always
+    expire_in: 1 week
+    reports:
+      junit: build/aws_iot_bridge/test_results/aws_iot_bridge/*.xml
+      coverage_report:
+        coverage_format: cobertura
+        path: coverage/coverage.xml
+    paths:
+      - coverage/
+      - log/
+
+.jazzy:
+  variables:
+    DISTRO: jazzy
+    UBUNTU: noble
+
+.lyrical:
+  variables:
+    DISTRO: lyrical
+    UBUNTU: resolute
+
+.rolling:
+  variables:
+    DISTRO: rolling
+    UBUNTU: resolute
+  allow_failure: true
+
+build_and_test_jazzy_arm64:
+  extends: [.build_and_test, .jazzy]
+  variables:
+    ARCH: arm64
+
+build_and_test_lyrical_arm64:
+  extends: [.build_and_test, .lyrical]
+  variables:
+    ARCH: arm64
+
+build_and_test_rolling_arm64:
+  extends: [.build_and_test, .rolling]
+  variables:
+    ARCH: arm64
+
+build_and_test_jazzy_amd64:
+  extends: [.build_and_test, .jazzy]
+  variables:
+    ARCH: amd64
+
+build_and_test_lyrical_amd64:
+  extends: [.build_and_test, .lyrical]
+  variables:
+    ARCH: amd64
+
+build_and_test_rolling_amd64:
+  extends: [.build_and_test, .rolling]
+  variables:
+    ARCH: amd64

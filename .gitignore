@@ -1,0 +1,30 @@
+# colcon
+build/
+install/
+log/
+# C++ coverage builds + reports
+build_coverage/
+install_coverage/
+coverage/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# OS
+.DS_Store
+
+# Local device credentials / secrets (never commit certs, keys, endpoints)
+.thing-credentials/
+
+# Python
+__pycache__/
+.pytest_cache/
+.venv
+
+# GDK's build output (greengrass/build_component.sh)
+greengrass/greengrass-build/
+
+# End-to-end test run output (logs, results.xml, per-run files)
+e2e_tests/logs/

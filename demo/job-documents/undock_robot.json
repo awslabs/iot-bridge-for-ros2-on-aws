@@ -1,0 +1,4 @@
+{
+  "ros_action": "/undock_robot",
+  "goal": {"dock_type": "simple_charging_dock"}
+}
